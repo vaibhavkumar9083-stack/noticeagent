@@ -30,10 +30,10 @@ export default function Home() {
   const scrollToResults = () => setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   const analyse = useMutation({
-    mutationFn: ({ text, file }: { text: string; file: File | null }) => {
+    mutationFn: ({ text, files }: { text: string; files: File[] }) => {
       const form = new FormData();
       form.append("text", text);
-      if (file) form.append("file", file);
+      files.forEach((f) => form.append("files", f));
       return apiPostForm<Analysis>("/analyse", form);
     },
     onMutate: () => setError(null),
@@ -101,7 +101,7 @@ export default function Home() {
           </p>
         </div>
 
-        <NoticeInput loading={analyse.isPending} onAnalyse={(text, file) => analyse.mutate({ text, file })} onInvalid={setError} />
+        <NoticeInput loading={analyse.isPending} onAnalyse={(text, files) => analyse.mutate({ text, files })} onInvalid={setError} />
 
         {error && (
           <div role="alert" data-testid="analysis-error" className="animate-fade-up mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">

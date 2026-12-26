@@ -29,6 +29,8 @@ MODEL = ("gemini", "gemini-3.5-flash")
 TTS_ENDPOINT = "elevenlabs/tts/eleven-v4"
 TTS_VOICE = "Rachel"
 MAX_FILE_BYTES = 15 * 1024 * 1024
+MAX_TOTAL_BYTES = 30 * 1024 * 1024
+MAX_FILES = 10
 MAX_TEXT_CHARS = 30000
 NM = "Not mentioned"
 LIVE = {"analysis": {"$exists": True}, "deleted_at": None}  # saved, not soft-deleted
@@ -184,59 +186,84 @@ def _build_analysis(notice_id: str, data: dict) -> Analysis:
 
 
 @router.post("/analyse", response_model=Analysis)
-async def analyse(text: str = Form(""), file: UploadFile | None = File(None)):
+async def analyse(text: str = Form(""), files: list[UploadFile] | None = File(None)):
     text = (text or "").strip()
-    if not text and file is None:
+    files = [f for f in (files or []) if f is not None]
+    if not text and not files:
         raise HTTPException(400, "Please paste the notice text or upload a photo, PDF or text file.")
     if len(text) > MAX_TEXT_CHARS:
         raise HTTPException(400, f"The text is too long (max {MAX_TEXT_CHARS} characters).")
+    if len(files) > MAX_FILES:
+        raise HTTPException(400, f"Too many files (max {MAX_FILES} at once).")
 
     file_contents = []
-    tmp_path = None
-    if file is not None:
-        ext = os.path.splitext(file.filename or "")[1].lower()
-        mime = (file.content_type or "").lower()
-        if mime not in FILE_TYPES:
-            mime = EXT_TYPES.get(ext, mime)
-        if mime not in FILE_TYPES:
-            raise HTTPException(400, "Unsupported file type. Please upload a JPG, PNG, PDF or .txt file.")
-        raw = await file.read()
-        if not raw:
-            raise HTTPException(400, "The uploaded file is empty.")
-        if len(raw) > MAX_FILE_BYTES:
-            raise HTTPException(413, "The file is too large (max 15 MB).")
-        if mime == "text/plain":
-            try:
-                file_text = raw.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                raise HTTPException(400, "Could not read the text file. Please save it as UTF-8 and try again.")
-            if not file_text.strip():
-                raise HTTPException(400, "The text file is empty.")
-            text = f"{text}\n\n{file_text}".strip()[:MAX_TEXT_CHARS]
-        else:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=FILE_TYPES[mime]) as tmp:
-                tmp.write(raw)
-                tmp_path = tmp.name
-            file_contents.append(FileContentWithMimeType(mime_type="image/jpeg" if mime == "image/jpg" else mime,
-                                                         file_path=tmp_path))
-
-    notice_id = str(uuid.uuid4())
-    prompt = ANALYSE_PROMPT.format(today=today_iso())
-    message = "Analyse the attached notice." if file_contents else "Analyse this notice."
-    if text:
-        message += f"\n\nNOTICE TEXT:\n{text}"
-
+    tmp_paths: list[str] = []
+    text_parts = [f"[Pasted text]\n{text}"] if text else []
+    labels: list[str] = []  # names of attachments sent to the model, in order
+    total = 0
     try:
-        chat = LlmChat(api_key=_key(), session_id=notice_id, system_message=prompt).with_model(*MODEL)
-        user_msg = UserMessage(text=message, file_contents=file_contents) if file_contents else UserMessage(text=message)
-        raw_reply = await chat.send_message(user_msg)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise _ai_error(e)
+        for file in files:
+            name = file.filename or "file"
+            ext = os.path.splitext(name)[1].lower()
+            mime = (file.content_type or "").lower()
+            if mime not in FILE_TYPES:
+                mime = EXT_TYPES.get(ext, mime)
+            if mime not in FILE_TYPES:
+                raise HTTPException(400, f'"{name}" is not supported. Please use JPG, PNG, PDF or .txt files.')
+            raw = await file.read()
+            if not raw:
+                raise HTTPException(400, f'"{name}" is empty.')
+            if len(raw) > MAX_FILE_BYTES:
+                raise HTTPException(413, f'"{name}" is too large (max 15 MB per file).')
+            total += len(raw)
+            if total > MAX_TOTAL_BYTES:
+                raise HTTPException(413, "The files are too large together (max 30 MB in total).")
+            if mime == "text/plain":
+                try:
+                    file_text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    raise HTTPException(400, f'Could not read "{name}". Please save it as UTF-8 and try again.')
+                if not file_text.strip():
+                    raise HTTPException(400, f'"{name}" is empty.')
+                text_parts.append(f"[Text file: {name}]\n{file_text.strip()}")
+            else:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=FILE_TYPES[mime]) as tmp:
+                    tmp.write(raw)
+                    tmp_paths.append(tmp.name)
+                labels.append(name)
+                file_contents.append(FileContentWithMimeType(mime_type="image/jpeg" if mime == "image/jpg" else mime,
+                                                             file_path=tmp.name))
+
+        combined = "\n\n".join(text_parts)
+        if len(combined) > MAX_TEXT_CHARS * 2:
+            raise HTTPException(400, "The combined text is too long. Please send fewer files.")
+
+        notice_id = str(uuid.uuid4())
+        prompt = ANALYSE_PROMPT.format(today=today_iso())
+        n_sources = len(labels) + len(text_parts)
+        if n_sources > 1:
+            message = (f"Analyse these {n_sources} inputs TOGETHER as one set of notice material "
+                       "(they may be pages of one notice or several related notices, in Hindi, English or mixed). "
+                       "Combine everything into one result, list deadlines from all of them, and keep the source of "
+                       "each item in its details. In original_text, separate each source with a heading.")
+        else:
+            message = "Analyse the attached notice." if file_contents else "Analyse this notice."
+        if labels:
+            message += "\n\nAttached files, in order: " + ", ".join(labels)
+        if combined:
+            message += f"\n\nNOTICE TEXT:\n{combined}"
+
+        try:
+            chat = LlmChat(api_key=_key(), session_id=notice_id, system_message=prompt).with_model(*MODEL)
+            user_msg = UserMessage(text=message, file_contents=file_contents) if file_contents else UserMessage(text=message)
+            raw_reply = await chat.send_message(user_msg)
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise _ai_error(e)
     finally:
-        if tmp_path:
-            os.unlink(tmp_path)
+        for pth in tmp_paths:
+            os.unlink(pth)
 
     try:
         data = _parse_json(raw_reply)

@@ -1,0 +1,16 @@
+# NoticeAgent — SPEC
+
+Mobile-friendly single-page app (no login). It reads a notice in Hindi, English or mixed and shows everything in English.
+
+## Flow
+1. Input (`/`): paste text, **Load Hindi sample** (dates are relative to today: board form deadline and Science Exhibition on today+1, venue "to be announced later"; PTM on today+6), upload a JPG, PNG, PDF or .txt file, or take a photo (`capture=environment`). Images get a preview.
+2. **Analyse** → `POST /api/analyse` (multipart `text`, `file`). Gemini `gemini-3.5-flash` reads images and PDFs directly through `FileContentWithMimeType`; .txt files are decoded to text. The returned JSON is normalised on the server: missing values become "Not mentioned", or null for date and time. Clashes are computed on the server (2+ deadlines on the same date; "Same date and same time" when the times match). Deadlines and tasks are sorted by date.
+3. Results: Summary + **Listen** (`POST /api/tts`, ElevenLabs `elevenlabs/tts/eleven-v4` via Fal on the Universal Key, voice Rachel, returns base64 mp3, in-memory cache), Deadlines with a live countdown (red when under 24h, `data-urgent`), Clashes, Unclear points, an editable Task plan (title/date/time, add/delete, checkboxes + progress bar), Rules, Ask the Notice, Full translation + original.
+4. **Approve** → reveals **Download calendar (.ics)** (built client-side from dated tasks) + **Share on WhatsApp** (`wa.me/?text=`).
+5. Ask the Notice → `POST /api/ask {notice_id, question}` answers only from the stored notice ("Not mentioned in the notice." otherwise). History is stored in `notices.messages`.
+
+## Data
+Mongo `notices`: {id, original_text, translation, created_at, messages[]}. No history UI (session only).
+
+## Errors
+400 (empty input, bad file type, empty file), 413 (>15MB), 404 (unknown notice), 402/429/502 (AI). Shown in the `analysis-error` / `ask-error` / toast.

@@ -1,0 +1,219 @@
+{
+  "project_name": "NoticeAgent",
+  "archetype": "ARCHETYPE 4: SWISS & HIGH-CONTRAST + WARM TACTILE UTILITY",
+  "app_type": "mobile_web_app",
+  "design_philosophy": {
+    "summary": "NoticeAgent is a fast, authoritative, mobile-first intelligence tool for deciphering bureaucratic, academic, official, and legal notices in Hindi, English, or mixed languages. The aesthetic blends Swiss editorial precision (clear hierarchy, high contrast, clean typography) with warm tactile paper accents, structured badge indicators, urgency countdown tickers, and clear callouts.",
+    "theme_mode": "light_first_with_dark_toggle",
+    "forbidden_patterns": [
+      "No generic purple tech gradients (FORBIDDEN_COLOR: #7351B7)",
+      "No centered text on multi-line notice translations or task lists",
+      "No low-contrast gray text on urgency badges or red warnings",
+      "No placeholder images or hallucinated data - show 'Not mentioned' explicitly"
+    ]
+  },
+  "fonts": {
+    "headline_font": "Space Grotesk Variable",
+    "body_font": "Plus Jakarta Sans Variable",
+    "mono_font": "JetBrains Mono Variable",
+    "css_import_instructions": "In frontend/src/index.css, import '@fontsource-variable/space-grotesk' and '@fontsource-variable/plus-jakarta-sans' and '@fontsource-variable/jetbrains-mono'. Configure --font-sans: 'Plus Jakarta Sans Variable', sans-serif; --font-heading: 'Space Grotesk Variable', sans-serif; --font-mono: 'JetBrains Mono Variable', monospace."
+  },
+  "typography": {
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 22,
+      "body": 16,
+      "caption": 14
+    },
+    "hierarchy_rules": "Main app headline max 36px on desktop (28px on mobile). Section titles 22-28px font-heading tracking-tight font-bold. Body 15-16px leading-relaxed. Countdown timers and status tags use font-mono for tabular alignment."
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F9F9FB",
+        "on_bg": "#121417",
+        "on_bg_muted": "#525866",
+        "roles": {
+          "link": "#1D4ED8",
+          "error": "#DC2626",
+          "success": "#16A34A",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#121417",
+        "on_bg_muted": "#525866",
+        "roles": {
+          "link": "#1D4ED8",
+          "error": "#B91C1C",
+          "success": "#15803D",
+          "warning": "#B45309"
+        }
+      },
+      {
+        "name": "panel_subtle",
+        "kind": "solid",
+        "bg": "#F2F4F7",
+        "on_bg": "#121417",
+        "on_bg_muted": "#475467"
+      },
+      {
+        "name": "urgent_deadline_card",
+        "kind": "solid",
+        "bg": "#FEF2F2",
+        "on_bg": "#991B1B",
+        "on_bg_muted": "#B91C1C"
+      },
+      {
+        "name": "clash_alert_card",
+        "kind": "solid",
+        "bg": "#FFFBEB",
+        "on_bg": "#92400E",
+        "on_bg_muted": "#B45309"
+      },
+      {
+        "name": "unclear_point_card",
+        "kind": "solid",
+        "bg": "#F5F3FF",
+        "on_bg": "#5B21B6",
+        "on_bg_muted": "#6D28D9"
+      },
+      {
+        "name": "inverse",
+        "kind": "solid",
+        "bg": "#111827",
+        "on_bg": "#F9FAFB",
+        "on_bg_muted": "#9CA3AF"
+      },
+      {
+        "name": "hero_banner",
+        "kind": "solid",
+        "bg": "#0F172A",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8"
+      }
+    ],
+    "accent": "#0284C7",
+    "on_accent": "#FFFFFF",
+    "urgency_red": "#EF4444",
+    "warning_amber": "#F59E0B",
+    "success_green": "#10B981"
+  },
+  "entry_surfaces": {
+    "/": "Mobile-first single page view with branded top bar, dual-mode notice input deck (Text tab / Upload-Camera / PDF with file preview and 'Load Hindi sample' quick button), followed by real-time reactive results grid with countdown tickers, voice audio summary player, task plan with progress bar, and interactive 'Ask the Notice' drawer."
+  },
+  "layouts": {
+    "container_width": "max-w-4xl mx-auto px-4 sm:px-6 py-6 md:py-10",
+    "input_deck": "Rounded-2xl border border-slate-200/80 bg-white shadow-sm p-4 sm:p-6 mb-8 transition-all",
+    "results_grid": "Grid of responsive Bento modules: Summary & Audio Hero, Deadlines & Countdowns, Clashes & Ambiguities, Actionable Task Plan with Progress, Full Dual-Language Translation accordion, and 'Ask the Notice' Chat.",
+    "task_plan": "Interactive checklist with date badges, editable task titles, progress percentage bar, and 'Approve Plan' CTA that unlocks ICS Calendar download and WhatsApp share link."
+  },
+  "visual_enhancers": {
+    "live_countdown": "Monospace digital pill badge. If remaining time < 24 hours, pulse soft red background (#FEF2F2), red border (#FCA5A5), text (#DC2626) with dynamic 'XXh YYm ZZs' ticking interval.",
+    "audio_player": "Audio wave bar or 'Listen (AI Voice)' pill button with playing animation, speed selector (1x/1.25x), and play/pause state using ElevenLabs generated audio streamed/cached from backend.",
+    "sample_button": "Prominent 'Load Hindi Sample' button styled with subtle amber/indigo highlight badge explaining '2 events same day + missing venue' to immediately test clashes and ambiguities.",
+    "clash_pill": "Blinking or highlighted conflict badge showing 'Date Clash Detected: 2 items on same date/time'.",
+    "not_mentioned_callout": "Strict neutral badge with slashed-circle icon for unmentioned fields (e.g. Venue: Not mentioned)."
+  },
+  "component_hierarchy": [
+    {
+      "component_name": "Header",
+      "path": "frontend/src/components/Header.tsx",
+      "description": "App bar with NoticeAgent logo mark, tagline 'Official Notice & Circular Decoder', and status indicators."
+    },
+    {
+      "component_name": "NoticeInputDeck",
+      "path": "frontend/src/components/NoticeInputDeck.tsx",
+      "description": "Tabbed input switcher: Paste Text, Upload/Camera Photo (JPG, PNG), PDF / TXT upload. Includes image preview thumbnail with remove button, 'Load Hindi sample' button, and primary 'Analyse Notice' submit button with spinner."
+    },
+    {
+      "component_name": "SummaryAudioCard",
+      "path": "frontend/src/components/SummaryAudioCard.tsx",
+      "description": "Displays concise English executive summary with ElevenLabs 'Listen' audio button, playback controls, and key facts."
+    },
+    {
+      "component_name": "DeadlinesCountdown",
+      "path": "frontend/src/components/DeadlinesCountdown.tsx",
+      "description": "List of all extracted deadlines with ISO dates, live countdown ticker, and distinct red <24h urgency styling."
+    },
+    {
+      "component_name": "ClashesAndUnclear",
+      "path": "frontend/src/components/ClashesAndUnclear.tsx",
+      "description": "Dedicated side-by-side or stacked warning blocks for same-date/time clashes and 'Unclear / Not Mentioned' items."
+    },
+    {
+      "component_name": "RulesSection",
+      "path": "frontend/src/components/RulesSection.tsx",
+      "description": "Structured bullet list of mandates, eligibility criteria, penalties, and operational rules extracted from the notice."
+    },
+    {
+      "component_name": "TaskPlanTracker",
+      "path": "frontend/src/components/TaskPlanTracker.tsx",
+      "description": "Editable, date-sorted checklist with progress bar. Allows user to edit task text, check off items, add custom task, and click 'Approve Plan' button to unlock export actions."
+    },
+    {
+      "component_name": "ApprovedActions",
+      "path": "frontend/src/components/ApprovedActions.tsx",
+      "description": "Appears ONLY after user clicks 'Approve': 'Download Calendar (.ics)' button and 'Share on WhatsApp' button with prefilled summary."
+    },
+    {
+      "component_name": "AskNoticeChat",
+      "path": "frontend/src/components/AskNoticeChat.tsx",
+      "description": "Direct Q&A widget powered by Gemini answering STRICTLY from the notice text. Shows suggested questions (e.g. 'What is the penalty?', 'Is late fee applicable?')."
+    },
+    {
+      "component_name": "FullTranslationDrawer",
+      "path": "frontend/src/components/FullTranslationDrawer.tsx",
+      "description": "Collapsible accordion / drawer showing complete English translation sentence-by-sentence or paragraph-by-paragraph."
+    }
+  ],
+  "accessibility": {
+    "wcag_level": "AA",
+    "text_contrast": "All text has minimum 4.5:1 contrast against surface background. Urgency red text is #991B1B or #B91C1C on #FEF2F2 surface.",
+    "aria_labels": "All interactive elements, audio toggles, upload inputs, and task checkboxes include explicit aria-label and data-testid.",
+    "motion_prefers_reduced": "Respects prefers-reduced-motion for loading shimmers and pulse effects."
+  },
+  "testing_attributes": {
+    "rule": "Every button, input, tab, card, countdown, checkbox, and status text MUST have a descriptive data-testid in kebab-case.",
+    "required_test_ids": [
+      "notice-text-textarea",
+      "notice-file-input",
+      "load-hindi-sample-btn",
+      "analyse-notice-btn",
+      "analysis-loading-indicator",
+      "summary-listen-audio-btn",
+      "summary-text-container",
+      "deadline-item",
+      "deadline-countdown-ticker",
+      "clashes-container",
+      "unclear-points-container",
+      "rules-list-container",
+      "task-item-checkbox",
+      "task-progress-bar",
+      "task-edit-input",
+      "approve-plan-btn",
+      "download-ics-btn",
+      "share-whatsapp-btn",
+      "ask-notice-input",
+      "ask-notice-submit-btn",
+      "ask-notice-chat-messages",
+      "full-translation-accordion"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. BACKEND: Implement Gemini Flash multimodal vision integration in `backend/routers/analysis.py` using `emergentintegrations` or direct Google Gemini SDK / httpx calls with server-side keys. Process text, uploaded images (JPG, PNG), and PDF files. Send image data or rasterized PDF directly to Gemini Flash.",
+    "2. BACKEND: Provide sample Hindi notice API endpoint or embedded payload with the exact test case: two deadlines/events on the same date and an unannounced venue (to verify clash and 'Not mentioned' handling).",
+    "3. BACKEND: Implement ElevenLabs TTS endpoint `/api/tts` for the summary text, returning audio/mpeg stream or base64 audio payload.",
+    "4. BACKEND: Implement ICS calendar generation endpoint `/api/calendar/ics` that packages all approved deadlines and tasks into a valid downloadable .ics file.",
+    "5. BACKEND: Implement Ask-the-Notice endpoint `/api/ask` using Gemini with system prompt instructing it to answer solely based on the current notice context and answer 'Not mentioned in notice' if absent.",
+    "6. FRONTEND: Follow the Tailwind v4 styling with Space Grotesk headings and Plus Jakarta Sans body. Ensure the UI feels refined, snappy, and responsive across mobile (375px+) and desktop.",
+    "7. CRITICAL TEST CASE: Ensure the Hindi Sample loads instantly when clicking 'Load Hindi sample' and produces: Summary, Listen audio, 2+ Deadlines with Countdown, Clash Alert, Unclear Venue callout ('Not mentioned'), Task Plan with checkboxes + progress bar, and locked/unlocked Approve workflow."
+  ]
+}

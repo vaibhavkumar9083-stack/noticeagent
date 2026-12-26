@@ -1,0 +1,61 @@
+// Mirrors backend/models/notice.py — keep in sync by hand.
+export interface Deadline {
+  title: string;
+  date: string | null;
+  time: string | null;
+  venue: string;
+  details: string;
+}
+
+export interface Clash {
+  date: string;
+  time: string | null;
+  items: string[];
+  note: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  date: string | null;
+  time: string | null;
+  notes: string;
+}
+
+export interface Analysis {
+  notice_id: string;
+  title: string;
+  detected_language: string;
+  original_text: string;
+  translation: string;
+  summary: string;
+  deadlines: Deadline[];
+  rules: string[];
+  clashes: Clash[];
+  unclear_points: string[];
+  tasks: Task[];
+}
+
+export interface AskRequest {
+  notice_id: string;
+  question: string;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AskResponse {
+  answer: string;
+  messages: ChatMessage[];
+}
+
+export interface TtsRequest {
+  text: string;
+}
+
+export interface TtsResponse {
+  audio_base64: string;
+  content_type: string;
+}

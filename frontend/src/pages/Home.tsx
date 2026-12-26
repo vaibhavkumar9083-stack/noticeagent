@@ -1,21 +1,33 @@
 import { useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Loader2, ScrollText } from "lucide-react";
+import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-import { apiPostForm } from "@/lib/api";
+import { apiGet, apiPostForm, apiPut } from "@/lib/api";
 import { errorMessage, sortTasks } from "@/lib/notice";
-import type { Analysis, Task } from "@/lib/types";
+import type { Analysis, ChatMessage, NoticeDetail, PlanState } from "@/lib/types";
 import NoticeInput from "@/components/notice/NoticeInput";
 import SummaryCard from "@/components/notice/SummaryCard";
 import DeadlinesCard from "@/components/notice/DeadlinesCard";
 import { ClashesCard, RulesCard, TranslationCard, UnclearCard } from "@/components/notice/InfoCards";
 import TaskPlan from "@/components/notice/TaskPlan";
 import AskNotice from "@/components/notice/AskNotice";
+import NoticeHistory from "@/components/notice/NoticeHistory";
+
+interface Current {
+  analysis: Analysis;
+  plan: PlanState;
+  messages: ChatMessage[];
+}
 
 export default function Home() {
+  const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [current, setCurrent] = useState<Current | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scrollToResults = () => setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   const analyse = useMutation({
     mutationFn: ({ text, file }: { text: string; file: File | null }) => {
@@ -26,13 +38,40 @@ export default function Home() {
     },
     onMutate: () => setError(null),
     onSuccess: (res) => {
-      setTasks(sortTasks(res.tasks));
-      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      setCurrent({ analysis: res, plan: { tasks: sortTasks(res.tasks), done_ids: [], approved: false }, messages: [] });
+      qc.invalidateQueries({ queryKey: ["notices"] });
+      scrollToResults();
     },
     onError: (err) => setError(errorMessage(err)),
   });
 
-  const result = analyse.isError ? null : analyse.data;
+  const openNotice = useMutation({
+    mutationFn: (id: string) => apiGet<NoticeDetail>(`/notices/${id}`),
+    onMutate: () => setError(null),
+    onSuccess: (d) => {
+      setCurrent({ analysis: d.analysis, plan: { ...d.plan, tasks: sortTasks(d.plan.tasks) }, messages: d.messages });
+      scrollToResults();
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+
+  const savePlan = useMutation({
+    mutationFn: ({ id, plan }: { id: string; plan: PlanState }) => apiPut<PlanState>(`/notices/${id}/plan`, plan),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notices"] }),
+    onError: () => toast.error("Could not save your task plan. Your latest changes may be lost on reload."),
+  });
+
+  const updatePlan = (plan: PlanState) => {
+    if (!current) return;
+    const next = { ...plan, tasks: sortTasks(plan.tasks) };
+    const id = current.analysis.notice_id;
+    setCurrent({ ...current, plan: next });
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => savePlan.mutate({ id, plan: next }), 600);
+  };
+
+  const busy = analyse.isPending || openNotice.isPending;
+  const result = current?.analysis;
 
   return (
     <div className="min-h-dvh">
@@ -43,6 +82,12 @@ export default function Home() {
             <p data-testid="app-name" className="font-heading text-lg font-bold leading-none tracking-tight">NoticeAgent</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Hindi · English · Mixed notices, decoded</p>
           </div>
+          <NoticeHistory
+            currentId={result?.notice_id ?? null}
+            opening={openNotice.isPending}
+            onOpen={(id) => openNotice.mutate(id)}
+            onDeleted={(id) => { if (current?.analysis.notice_id === id) setCurrent(null); }}
+          />
         </div>
       </header>
 
@@ -64,16 +109,17 @@ export default function Home() {
           </div>
         )}
 
-        {analyse.isPending && (
+        {busy && (
           <div data-testid="analysis-loading-indicator" className="mt-6 space-y-3">
             <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Reading, translating and checking dates… this can take up to a minute.
+              <Loader2 className="size-4 animate-spin" />
+              {analyse.isPending ? "Reading, translating and checking dates… this can take up to a minute." : "Opening saved notice…"}
             </p>
             {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-secondary" />)}
           </div>
         )}
 
-        {result && !analyse.isPending && (
+        {current && result && !busy && (
           <div ref={resultsRef} key={result.notice_id} data-testid="analysis-results" className="mt-8 scroll-mt-20 space-y-4">
             <SummaryCard title={result.title} summary={result.summary} language={result.detected_language} />
             <div className="grid gap-4 md:grid-cols-5">
@@ -83,9 +129,9 @@ export default function Home() {
                 <UnclearCard points={result.unclear_points} />
               </div>
             </div>
-            <TaskPlan title={result.title} summary={result.summary} tasks={tasks} onChange={(t) => setTasks(sortTasks(t))} />
+            <TaskPlan title={result.title} summary={result.summary} plan={current.plan} onChange={updatePlan} />
             <RulesCard rules={result.rules} />
-            <AskNotice noticeId={result.notice_id} />
+            <AskNotice noticeId={result.notice_id} initialMessages={current.messages} />
             <TranslationCard translation={result.translation} original={result.original_text} />
           </div>
         )}

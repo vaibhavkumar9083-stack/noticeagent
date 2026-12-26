@@ -10,10 +10,13 @@ Mobile-friendly single-page app (no login). It reads a notice in Hindi, English 
 5. Ask the Notice → `POST /api/ask {notice_id, question}` answers only from the stored notice ("Not mentioned in the notice." otherwise). History is stored in `notices.messages`.
 
 ## Data
-Mongo `notices`: {id, original_text, translation, created_at, messages[]}. No history UI (session only).
+Mongo `notices`: {id, original_text, translation, created_at, messages[], analysis (full Analysis), plan {tasks, done_ids, approved}, deleted_at?}.
+
+## Notice history
+The header **History** button opens a sheet (`GET /api/notices`: title, saved time, done/total, next date, approved). Open loads `GET /api/notices/{id}` with the full analysis, plan and chat. Task edits, checkboxes and Approve auto-save (600 ms debounce) via `PUT /api/notices/{id}/plan`. Remove is a SOFT delete (`DELETE /api/notices/{id}` sets `deleted_at`). There is no login, so anyone with the link sees the history.
 
 ## Errors
 400 (empty input, bad file type, empty file), 413 (>15MB), 404 (unknown notice), 402/429/502 (AI). Shown in the `analysis-error` / `ask-error` / toast.
 
 ## GitHub issues (owner only)
-After **Approve**, a "Send tasks to GitHub issues" button appears (only if `/api/github/status` reports configured). It opens a dialog that asks for the owner passcode (`OWNER_PASSCODE` in backend/.env). `POST /api/github/issues {passcode, notice_title, tasks[]}` creates one issue per task, one at a time, in `GITHUB_REPO` (vaibhavkumar9083-stack/noticeagent). It uses the Emergent GitHub connector (`GITHUB_CONNECTION_ID`; the token comes from the connectors access-token endpoint and is kept in memory). Issue title: "<task> (due YYYY-MM-DD HH:MM)". A wrong passcode returns 403; more than 30 tasks returns 400.
+After **Approve**, a "Send tasks to GitHub issues" button appears (only if `/api/github/status` reports configured). It opens a dialog that asks for the owner passcode (`OWNER_PASSCODE` in backend/.env). `POST /api/github/issues {passcode, notice_title, tasks[]}` creates one issue per task, one at a time, in `GITHUB_REPO` (vaibhavkumar9083-stack/noticeagent). It uses the Emergent GitHub connector (`GITHUB_CONNECTION_ID`; the token comes from the connectors access-token endpoint and is kept in memory). Issue title: "<task> (due YYYY-MM-DD HH:MM)". Labels (created in the repo if missing): `urgent` = due within 1 day or overdue, `this week` = 2-7 days away, none otherwise (APP_TZ=Asia/Kolkata). A wrong passcode returns 403; more than 30 tasks returns 400.

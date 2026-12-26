@@ -18,6 +18,7 @@ class CreatedIssue(BaseModel):
     title: str
     number: int
     url: str
+    label: str | None = None
 
 
 class GithubIssuesResponse(BaseModel):

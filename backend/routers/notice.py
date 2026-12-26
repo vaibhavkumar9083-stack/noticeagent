@@ -18,7 +18,8 @@ from lib.dates import today_iso
 from lib.db import db
 from lib.fal_client import run_media_generation
 from models.notice import (
-    Analysis, AskRequest, AskResponse, ChatMessage, Clash, Deadline, Task, TtsRequest, TtsResponse,
+    Analysis, AskRequest, AskResponse, ChatMessage, Clash, Deadline, NoticeDetail, NoticeSummary, PlanState, Task,
+    TtsRequest, TtsResponse,
 )
 
 router = APIRouter()
@@ -30,6 +31,7 @@ TTS_VOICE = "Rachel"
 MAX_FILE_BYTES = 15 * 1024 * 1024
 MAX_TEXT_CHARS = 30000
 NM = "Not mentioned"
+LIVE = {"analysis": {"$exists": True}, "deleted_at": None}  # saved, not soft-deleted
 
 FILE_TYPES = {
     "image/jpeg": ".jpg",
@@ -252,8 +254,57 @@ async def analyse(text: str = Form(""), file: UploadFile | None = File(None)):
         "translation": analysis.translation,
         "created_at": datetime.now(timezone.utc),
         "messages": [],
+        "analysis": analysis.model_dump(),
+        "plan": PlanState(tasks=analysis.tasks).model_dump(),
     })
     return analysis
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
+@router.get("/notices", response_model=list[NoticeSummary])
+async def list_notices():
+    docs = await db.notices.find(LIVE, {"_id": 0, "id": 1, "analysis.title": 1, "plan": 1,
+                                                                   "created_at": 1}).sort("created_at", -1).to_list(100)
+    out = []
+    for d in docs:
+        plan = d.get("plan") or {}
+        tasks = plan.get("tasks") or []
+        today = today_iso()
+        upcoming = sorted(t["date"] for t in tasks if t.get("date") and t["date"] >= today)
+        out.append(NoticeSummary(
+            notice_id=d["id"], title=d["analysis"]["title"], created_at=_aware(d["created_at"]),
+            task_count=len(tasks), done_count=len(set(plan.get("done_ids") or []) & {t["id"] for t in tasks}),
+            next_date=upcoming[0] if upcoming else None, approved=bool(plan.get("approved")),
+        ))
+    return out
+
+
+@router.get("/notices/{notice_id}", response_model=NoticeDetail)
+async def get_notice(notice_id: str):
+    d = await db.notices.find_one({"id": notice_id, **LIVE}, {"_id": 0})
+    if not d:
+        raise HTTPException(404, "This notice is no longer saved.")
+    return NoticeDetail(analysis=Analysis(**d["analysis"]), plan=PlanState(**d["plan"]),
+                        messages=[ChatMessage(**m) for m in d.get("messages", [])], created_at=_aware(d["created_at"]))
+
+
+@router.put("/notices/{notice_id}/plan", response_model=PlanState)
+async def save_plan(notice_id: str, plan: PlanState):
+    res = await db.notices.update_one({"id": notice_id, **LIVE}, {"$set": {"plan": plan.model_dump()}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "This notice is no longer saved.")
+    return plan
+
+
+@router.delete("/notices/{notice_id}", status_code=204)
+async def delete_notice(notice_id: str):
+    # Soft delete: hide from history, keep the record.
+    res = await db.notices.update_one({"id": notice_id, **LIVE}, {"$set": {"deleted_at": datetime.now(timezone.utc)}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "This notice is no longer saved.")
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -261,7 +312,7 @@ async def ask(req: AskRequest):
     question = req.question.strip()
     if not question:
         raise HTTPException(400, "Please type a question.")
-    doc = await db.notices.find_one({"id": req.notice_id}, {"_id": 0})
+    doc = await db.notices.find_one({"id": req.notice_id, "deleted_at": None}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Notice not found. Please analyse the notice again.")
     history = doc.get("messages", [])

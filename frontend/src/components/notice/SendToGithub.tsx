@@ -39,7 +39,7 @@ export default function SendToGithub({ noticeTitle, tasks }: { noticeTitle: stri
           <DialogHeader>
             <DialogTitle>Send tasks to GitHub</DialogTitle>
             <DialogDescription>
-              Each task becomes an issue in <span className="font-mono">{status.data.repo}</span> with its date and notes.
+              Each task becomes an issue in <span className="font-mono">{status.data.repo}</span> with its date and notes. Tasks due within a day get an "urgent" label, within 7 days "this week".
             </DialogDescription>
           </DialogHeader>
 
@@ -49,6 +49,12 @@ export default function SendToGithub({ noticeTitle, tasks }: { noticeTitle: stri
                 <a key={i.number} href={i.url} target="_blank" rel="noopener noreferrer" data-testid="github-issue-link"
                   className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-secondary">
                   <span className="truncate">#{i.number} {i.title}</span>
+                  {i.label && (
+                    <span data-testid="github-issue-label"
+                      className={i.label === "urgent" ? "shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800" : "shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900"}>
+                      {i.label}
+                    </span>
+                  )}
                   <ExternalLink className="size-3.5 shrink-0" />
                 </a>
               ))}

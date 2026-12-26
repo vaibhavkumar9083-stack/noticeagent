@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { CalendarPlus, CheckCircle2, ClipboardList, Plus, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { buildIcs, buildWhatsAppText } from "@/lib/notice";
-import type { Task } from "@/lib/types";
+import type { PlanState, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Section from "./Section";
 import SendToGithub from "./SendToGithub";
@@ -12,20 +11,24 @@ import SendToGithub from "./SendToGithub";
 interface Props {
   title: string;
   summary: string;
-  tasks: Task[];
-  onChange: (tasks: Task[]) => void;
+  plan: PlanState;
+  onChange: (plan: PlanState) => void;
 }
 
-export default function TaskPlan({ title, summary, tasks, onChange }: Props) {
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [approved, setApproved] = useState(false);
+export default function TaskPlan({ title, summary, plan, onChange }: Props) {
+  const { tasks, approved } = plan;
+  const done: Record<string, boolean> = Object.fromEntries(plan.done_ids.map((id) => [id, true]));
+  const setTasks = (next: Task[]) => onChange({ ...plan, tasks: next });
+  const toggleDone = (id: string, value: boolean) =>
+    onChange({ ...plan, done_ids: value ? [...plan.done_ids.filter((d) => d !== id), id] : plan.done_ids.filter((d) => d !== id) });
+  const setApproved = (value: boolean) => onChange({ ...plan, approved: value });
 
   const completed = tasks.filter((t) => done[t.id]).length;
   const pct = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
 
-  const update = (id: string, patch: Partial<Task>) => onChange(tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-  const remove = (id: string) => onChange(tasks.filter((t) => t.id !== id));
-  const add = () => onChange([...tasks, { id: crypto.randomUUID(), title: "New task", date: null, time: null, notes: "" }]);
+  const update = (id: string, patch: Partial<Task>) => setTasks(tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  const remove = (id: string) => onChange({ ...plan, tasks: tasks.filter((t) => t.id !== id), done_ids: plan.done_ids.filter((d) => d !== id) });
+  const add = () => setTasks([...tasks, { id: crypto.randomUUID(), title: "New task", date: null, time: null, notes: "" }]);
 
   const downloadIcs = () => {
     const blob = new Blob([buildIcs(title, tasks)], { type: "text/calendar;charset=utf-8" });
@@ -63,7 +66,7 @@ export default function TaskPlan({ title, summary, tasks, onChange }: Props) {
                 data-testid="task-item-checkbox"
                 aria-label={`Mark "${t.title}" done`}
                 checked={!!done[t.id]}
-                onCheckedChange={(c) => setDone((s) => ({ ...s, [t.id]: !!c }))}
+                onCheckedChange={(c) => toggleDone(t.id, !!c)}
               />
               <div className="min-w-0 flex-1 space-y-2">
                 <Input

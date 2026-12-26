@@ -11,9 +11,9 @@ import Section from "./Section";
 
 const SUGGESTIONS = ["Where is the venue?", "What is the last date?", "Is there any fee or penalty?"];
 
-export default function AskNotice({ noticeId }: { noticeId: string }) {
+export default function AskNotice({ noticeId, initialMessages = [] }: { noticeId: string; initialMessages?: ChatMessage[] }) {
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [error, setError] = useState<string | null>(null);
 
   const ask = useMutation({

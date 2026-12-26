@@ -78,6 +78,7 @@ export interface CreatedIssue {
   title: string;
   number: number;
   url: string;
+  label: string | null;
 }
 
 export interface GithubIssuesResponse {
@@ -89,4 +90,28 @@ export interface GithubIssuesResponse {
 export interface GithubStatus {
   configured: boolean;
   repo: string | null;
+}
+
+// Notice history (backend/models/notice.py)
+export interface PlanState {
+  tasks: Task[];
+  done_ids: string[];
+  approved: boolean;
+}
+
+export interface NoticeSummary {
+  notice_id: string;
+  title: string;
+  created_at: string;
+  task_count: number;
+  done_count: number;
+  next_date: string | null;
+  approved: boolean;
+}
+
+export interface NoticeDetail {
+  analysis: Analysis;
+  plan: PlanState;
+  messages: ChatMessage[];
+  created_at: string;
 }

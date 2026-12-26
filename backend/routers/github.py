@@ -8,6 +8,7 @@ from datetime import datetime
 import httpx
 from fastapi import APIRouter, HTTPException
 
+from lib.dates import today_iso
 from models.github import CreatedIssue, GithubIssuesRequest, GithubIssuesResponse, GithubStatus
 
 router = APIRouter(prefix="/github")
@@ -15,6 +16,11 @@ logger = logging.getLogger(__name__)
 
 GH_API = "https://api.github.com"
 MAX_TASKS = 30
+# Due-date labels: urgent = overdue, today or tomorrow; this week = 2-7 days away.
+LABELS = {
+    "urgent": {"color": "d73a4a", "description": "Due today, tomorrow or overdue (NoticeAgent)"},
+    "this week": {"color": "fbca04", "description": "Due within the next 7 days (NoticeAgent)"},
+}
 _tokens: dict[str, tuple[str, float]] = {}
 
 
@@ -75,6 +81,24 @@ async def status():
     return GithubStatus(configured=_configured(), repo=os.environ.get("GITHUB_REPO") if _configured() else None)
 
 
+def due_label(date: str | None, today: str) -> str | None:
+    if not date:
+        return None
+    days = (datetime.fromisoformat(date) - datetime.fromisoformat(today)).days
+    if days <= 1:
+        return "urgent"
+    if days <= 7:
+        return "this week"
+    return None
+
+
+async def _ensure_labels(repo: str, needed: set[str]) -> None:
+    for name in needed:
+        r = await call_github("POST", f"/repos/{repo}/labels", json={"name": name, **LABELS[name]})
+        if r.status_code not in (201, 422):  # 422 = label already exists
+            logger.warning("Label create failed for %s: %s", name, r.status_code)
+
+
 def _issue_title(t) -> str:
     when = t.date + (f" {t.time}" if t.time else "") if t.date else "no date"
     return f"{t.title.strip()[:200]} (due {when})"
@@ -105,12 +129,20 @@ async def create_issues(req: GithubIssuesRequest):
         raise HTTPException(400, f"Too many tasks (max {MAX_TASKS}).")
 
     repo = os.environ["GITHUB_REPO"]
+    today = today_iso()
+    labels = {id(t): due_label(t.date, today) for t in tasks}
     created: list[CreatedIssue] = []
     failed: list[str] = []
+    try:
+        await _ensure_labels(repo, {lbl for lbl in labels.values() if lbl})
+    except ConnectorError as e:
+        logger.error("GitHub token error: %s", e.code)
     for t in tasks:  # one at a time: GitHub dislikes bursts of writes
+        payload = {"title": _issue_title(t), "body": _issue_body(t, req.notice_title)}
+        if labels[id(t)]:
+            payload["labels"] = [labels[id(t)]]
         try:
-            r = await call_github("POST", f"/repos/{repo}/issues",
-                                  json={"title": _issue_title(t), "body": _issue_body(t, req.notice_title)})
+            r = await call_github("POST", f"/repos/{repo}/issues", json=payload)
         except ConnectorError as e:
             logger.error("GitHub token error: %s", e.code)
             if e.code == "connection_expired":
@@ -118,7 +150,8 @@ async def create_issues(req: GithubIssuesRequest):
             raise HTTPException(502, "Could not reach GitHub right now. Please try again.")
         if r.status_code == 201:
             d = r.json()
-            created.append(CreatedIssue(title=d["title"], number=d["number"], url=d["html_url"]))
+            created.append(CreatedIssue(title=d["title"], number=d["number"], url=d["html_url"],
+                                        label=labels[id(t)]))
         else:
             logger.error("GitHub issue create failed: %s %s", r.status_code, r.text[:200])
             if r.status_code in (403, 404) and not created:

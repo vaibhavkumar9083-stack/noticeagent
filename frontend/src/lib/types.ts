@@ -59,3 +59,34 @@ export interface TtsResponse {
   audio_base64: string;
   content_type: string;
 }
+
+// Mirrors backend/models/github.py
+export interface IssueTask {
+  title: string;
+  date: string | null;
+  time: string | null;
+  notes: string;
+}
+
+export interface GithubIssuesRequest {
+  passcode: string;
+  notice_title: string;
+  tasks: IssueTask[];
+}
+
+export interface CreatedIssue {
+  title: string;
+  number: number;
+  url: string;
+}
+
+export interface GithubIssuesResponse {
+  repo: string;
+  created: CreatedIssue[];
+  failed: string[];
+}
+
+export interface GithubStatus {
+  configured: boolean;
+  repo: string | null;
+}

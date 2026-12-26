@@ -7,6 +7,7 @@ import { buildIcs, buildWhatsAppText } from "@/lib/notice";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Section from "./Section";
+import SendToGithub from "./SendToGithub";
 
 interface Props {
   title: string;
@@ -111,6 +112,7 @@ export default function TaskPlan({ title, summary, tasks, onChange }: Props) {
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 text-sm font-semibold text-[#0b3b1f] transition-colors hover:bg-[#1fbd5a]">
                 <Share2 className="size-4" /> Share on WhatsApp
               </a>
+              <SendToGithub noticeTitle={title} tasks={tasks} />
             </div>
             {tasks.some((t) => !t.date) && (
               <p className="text-xs text-muted-foreground">Tasks without a date are not added to the calendar.</p>

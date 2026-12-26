@@ -14,3 +14,6 @@ Mongo `notices`: {id, original_text, translation, created_at, messages[]}. No hi
 
 ## Errors
 400 (empty input, bad file type, empty file), 413 (>15MB), 404 (unknown notice), 402/429/502 (AI). Shown in the `analysis-error` / `ask-error` / toast.
+
+## GitHub issues (owner only)
+After **Approve**, a "Send tasks to GitHub issues" button appears (only if `/api/github/status` reports configured). It opens a dialog that asks for the owner passcode (`OWNER_PASSCODE` in backend/.env). `POST /api/github/issues {passcode, notice_title, tasks[]}` creates one issue per task, one at a time, in `GITHUB_REPO` (vaibhavkumar9083-stack/noticeagent). It uses the Emergent GitHub connector (`GITHUB_CONNECTION_ID`; the token comes from the connectors access-token endpoint and is kept in memory). Issue title: "<task> (due YYYY-MM-DD HH:MM)". A wrong passcode returns 403; more than 30 tasks returns 400.

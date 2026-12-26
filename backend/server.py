@@ -64,7 +64,9 @@ async def get_status_checks():
     return [StatusCheck(**status_check) for status_check in status_checks]
 
 from routers.notice import router as notice_router  # noqa: E402
+from routers.github import router as github_router  # noqa: E402
 api_router.include_router(notice_router)
+api_router.include_router(github_router)
 
 # Include the router in the main app
 app.include_router(api_router)
